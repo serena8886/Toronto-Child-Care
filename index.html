@@ -337,10 +337,43 @@
   /* ── Mobile ───────────────────────────────────────── */
   @media (max-width: 880px) {
     body { grid-template-columns: 1fr; grid-template-rows: 62vh 38vh; }
-    aside.panel { height: 38vh; border-left: 0; border-top: 1px solid var(--rule); }
-    .toggle-bar { right: 24px; top: auto; bottom: calc(38vh + 12px); }
-    .legend { left: 12px; bottom: calc(38vh + 12px); width: auto; padding: 8px 10px; }
+    aside.panel { height: 38vh; border-left: 0; border-top: 1px solid var(--rule); padding: 22px 22px 26px; }
+
+    /* keep the toggle-bar at the TOP of the map, away from Leaflet's zoom controls (top-left).
+       allow wrap so the 4 buttons gracefully reflow on narrow phones. */
+    .toggle-bar {
+      top: 12px;
+      right: 12px;
+      left: auto;
+      bottom: auto;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 70px);
+      justify-content: flex-end;
+    }
+    .toggle-bar button {
+      padding: 7px 10px;
+      font-size: 8.5px;
+      letter-spacing: .14em;
+      flex: 0 0 auto;
+    }
+
+    /* legend stays bottom-left of the map (above the panel) but slimmed down */
+    .legend {
+      left: 12px;
+      bottom: calc(38vh + 12px);
+      width: auto;
+      padding: 8px 10px;
+    }
     .legend-note { display: none; }
+
+    h1 { font-size: 24px; }
+    .lede { font-size: 13px; }
+  }
+
+  /* very narrow phones — let buttons go full-width if they need to */
+  @media (max-width: 420px) {
+    .toggle-bar { left: 12px; max-width: none; justify-content: stretch; }
+    .toggle-bar button { flex: 1 1 auto; text-align: center; }
   }
 </style>
 </head>

@@ -50,9 +50,31 @@ def km(lat1, lon1, lat2, lon2):
 
 
 def norm(s):
+    """Soft normalisation — collapse internal whitespace."""
     if s is None:
         return ""
     return re.sub(r"\s+", " ", str(s)).strip()
+
+
+def match_key(s):
+    """Aggressive normalisation for cross-file name matching.
+
+    Toronto Open Data publishes neighbourhood names with inconsistent
+    punctuation between the shapefile and the Profile XLSX, e.g.:
+        shapefile: "Cabbagetown-South St.James Town"
+        profile:   "Cabbagetown-South St. James Town"
+        shapefile: "O'Connor-Parkview"
+        profile:   "O`Connor Parkview"
+        shapefile: "Danforth East York"
+        profile:   "Danforth-East York"
+    This collapses all the variants to the same lookup key.
+    """
+    s = norm(s).lower()
+    # unify the three apostrophe glyphs, then drop them
+    s = s.replace("`", "'").replace("’", "'").replace("‘", "'").replace("'", "")
+    # turn periods, hyphens into spaces (so St.Clair == St. Clair == St-Clair)
+    s = s.replace(".", " ").replace("-", " ")
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def centroid_of_geometry(geom):
@@ -142,15 +164,16 @@ def _cell(row_idx, col_loc):
         return None
 
 
+# Key Profile data by match_key so apostrophe / period / hyphen variants line up.
 parti, empl, unem, income = {}, {}, {}, {}
 for col in prof.columns[1:]:
     loc = prof.columns.get_loc(col)
-    nb  = norm(col)
-    parti[nb] = _cell(PARTI_ROW, loc)
-    empl[nb]  = _cell(EMPL_ROW,  loc)
-    unem[nb]  = _cell(UNEM_ROW,  loc)
+    key = match_key(col)
+    parti[key] = _cell(PARTI_ROW, loc)
+    empl[key]  = _cell(EMPL_ROW,  loc)
+    unem[key]  = _cell(UNEM_ROW,  loc)
     if INCOME_ROW is not None:
-        income[nb] = _cell(INCOME_ROW, loc)
+        income[key] = _cell(INCOME_ROW, loc)
 
 print(f"participation rate joined for {sum(v is not None for v in parti.values())} neighbourhoods")
 if INCOME_ROW is not None:
@@ -207,12 +230,15 @@ print(f"daycare terciles: <{dc_t1} | <{dc_t2} | rest")
 
 # ── 6. Build output features ──────────────────────────────────────────
 out_feats = []
+dropped = []
 for ft in nb_geo["features"]:
     p = ft["properties"]
     name = norm(p["AREA_NAME"])
-    lfp_v = parti.get(name)
+    key  = match_key(name)
+    lfp_v = parti.get(key)
     if lfp_v is None:
-        continue  # 7 new boundaries in the 158-model don't have Census 2021 yet
+        dropped.append(name)
+        continue
 
     count, seats, cw_seats = nb_metrics[name]
     cw_share = round(cw_seats / seats, 3) if seats else 0.0
@@ -232,9 +258,9 @@ for ft in nb_geo["features"]:
             "nb_full":                 p["AREA_DESC"],
             "classification":          p.get("CLASSIFICATION", ""),
             "lfp":                     round(lfp_v, 1),
-            "employment_rate":         round(empl[name],  1) if empl.get(name)  else None,
-            "unemployment_rate":       round(unem[name],  1) if unem.get(name)  else None,
-            "median_household_income": int(income[name])     if income.get(name) else None,
+            "employment_rate":         round(empl[key],  1) if empl.get(key)  else None,
+            "unemployment_rate":       round(unem[key],  1) if unem.get(key)  else None,
+            "median_household_income": int(income[key])     if income.get(key) else None,
             "daycare_count_5km":       count,
             "daycare_seats_5km":       seats,
             "cwelcc_seats_5km":        cw_seats,
@@ -246,6 +272,9 @@ for ft in nb_geo["features"]:
             "priority":                priority,
         },
     })
+
+if dropped:
+    print(f"warning: dropped {len(dropped)} neighbourhoods without a Profile match: {dropped}")
 
 fc = {
     "type": "FeatureCollection",

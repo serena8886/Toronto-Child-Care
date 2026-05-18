@@ -9,18 +9,17 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   :root {
-    --bg:#f7f6f4;
-    --paper:#fbfaf7;
-    --ink:#1a1a1a;
-    --warm:#3d3830;
-    --muted:rgba(30,25,20,0.62);
-    --hint:rgba(30,25,20,0.42);
-    --rule:rgba(0,0,0,0.14);
-    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 8px 28px rgba(0,0,0,0.10);
+    --bg:    #f7f6f4;
+    --paper: #fbfaf7;
+    --ink:   #1a1a1a;
+    --warm:  #3d3830;
+    --muted: rgba(30,25,20,0.62);
+    --hint:  rgba(30,25,20,0.42);
+    --rule:  rgba(0,0,0,0.14);
 
-    /* 3×3 bivariate palette — low LFP at top of letter scale (a/b/c) → I render with c=high LFP using deepest values */
-    /* horizontal x: 1=low daycare → 3=high daycare      */
-    /* vertical    : a=low lfp     → c=high lfp           */
+    /* 3×3 bivariate palette
+       x axis: 1=low daycare  → 3=high daycare
+       y axis: a=low LFP      → c=high LFP                  */
     --a1:#efe8d4; --a2:#cdd7b9; --a3:#9bc69e;
     --b1:#dcb39c; --b2:#bba98b; --b3:#7f9f7a;
     --c1:#c0625b; --c2:#9a6c5e; --c3:#4f7766;
@@ -47,8 +46,7 @@
     color: var(--muted);
   }
 
-  /* tract style — done via setStyle */
-  /* hover popup */
+  /* hover tooltip on each neighbourhood */
   .leaflet-tooltip.nb-tip {
     background: rgba(26,26,26,0.93);
     color: var(--paper);
@@ -87,45 +85,11 @@
     margin-top: 6px;
   }
 
-  /* ── Floating title card ──────────────────────────── */
-  .map-title {
-    position: absolute;
-    top: 22px;
-    left: 24px;
-    z-index: 1000;
-    max-width: 340px;
-    background: rgba(251,250,247,0.94);
-    border: 1px solid var(--rule);
-    padding: 14px 16px;
-    backdrop-filter: blur(2px);
-  }
-  .map-title .eyebrow {
-    font-size: 9px;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-  .map-title strong {
-    font-family: 'Fraunces', serif;
-    font-size: 19px;
-    font-weight: 500;
-    line-height: 1.2;
-    display: block;
-  }
-  .map-title .sub {
-    font-family: 'Fraunces', serif;
-    font-size: 12px;
-    color: var(--warm);
-    margin-top: 6px;
-    font-style: italic;
-  }
-
   /* ── Layer toggle bar ─────────────────────────────── */
   .toggle-bar {
     position: absolute;
     top: 22px;
-    right: 384px;
+    right: 384px;            /* 360px panel width + 24px gutter */
     z-index: 1000;
     display: flex;
     background: rgba(251,250,247,0.94);
@@ -359,7 +323,7 @@
     line-height: 1.55;
   }
 
-  /* status / source footnote */
+  /* source footnote */
   .source {
     font-size: 9px;
     color: var(--muted);
@@ -369,19 +333,14 @@
     padding-top: 24px;
     border-top: 1px solid var(--rule);
   }
-  .source a { color: var(--muted); }
-  .source a:hover { color: var(--ink); }
-
-  /* highlight overlay outline */
-  .leaflet-interactive.selected { stroke: #1a1a1a !important; stroke-width: 2 !important; }
 
   /* ── Mobile ───────────────────────────────────────── */
   @media (max-width: 880px) {
     body { grid-template-columns: 1fr; grid-template-rows: 62vh 38vh; }
     aside.panel { height: 38vh; border-left: 0; border-top: 1px solid var(--rule); }
-    .toggle-bar { right: 24px; top: auto; bottom: 42vh; }
-    .legend { display: none; }
-    .map-title { max-width: 60vw; }
+    .toggle-bar { right: 24px; top: auto; bottom: calc(38vh + 12px); }
+    .legend { left: 12px; bottom: calc(38vh + 12px); width: auto; padding: 8px 10px; }
+    .legend-note { display: none; }
   }
 </style>
 </head>
@@ -421,7 +380,7 @@
 <aside class="panel" id="panel">
   <header>
     <div class="crumb">
-      <a href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/serena8886/Toronto-Child-Care" target="_blank" rel="noopener">GitHub</a>
       <span class="dot"></span>
       <span>Childcare × Workforce</span>
     </div>
@@ -450,15 +409,16 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+// 3×3 bivariate fill (matches the CSS legend swatches)
 const FILL = {
   a1:'#efe8d4', a2:'#cdd7b9', a3:'#9bc69e',
   b1:'#dcb39c', b2:'#bba98b', b3:'#7f9f7a',
   c1:'#c0625b', c2:'#9a6c5e', c3:'#4f7766',
 };
 
-// LFP-only (Y-axis) palette
-const LFP_COLOR = ['#efe8d4','#cdd7b9','#7f9f7a','#4f7766'];     // 0..3+
-const DC_COLOR  = ['#efe8d4','#dcb39c','#9a6c5e','#4f7766'];     // 0..3+
+// Single-axis palettes for the LFP-only / Daycare-only modes (indexed 1..3)
+const LFP_COLOR = [null, '#cdd7b9', '#7f9f7a', '#4f7766'];
+const DC_COLOR  = [null, '#dcb39c', '#9a6c5e', '#4f7766'];
 
 const map = L.map('map', {
   zoomControl: true,
@@ -482,22 +442,32 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.
 let layer = null;
 let currentMode = 'bivariate';
 let selectedId = null;
-let nbDataIndex = {};   // nb_id -> {feature, layer}
 
-function styleFor(props, mode){
-  let fill, opacity = 0.78, stroke = 'rgba(40,40,40,0.42)', sw = 0.6;
-  if (mode === 'bivariate')      fill = FILL[props.bv_class] || '#dddbd2';
-  else if (mode === 'lfp')       fill = LFP_COLOR[props.lfp_class];
-  else if (mode === 'daycare')   fill = DC_COLOR[props.daycare_class];
-  else if (mode === 'mismatch') {
+// Map a neighbourhood's properties → a Leaflet style for the active layer mode
+function styleFor(props, mode) {
+  let fill        = '#dddbd2';
+  let fillOpacity = 0.78;
+  let color       = 'rgba(40,40,40,0.42)';
+  let weight      = 0.6;
+
+  if (mode === 'bivariate') {
+    fill = FILL[props.bv_class] || fill;
+  } else if (mode === 'lfp') {
+    fill = LFP_COLOR[props.lfp_class] || fill;
+  } else if (mode === 'daycare') {
+    fill = DC_COLOR[props.daycare_class] || fill;
+  } else if (mode === 'mismatch') {
     if (props.priority === 'mismatch') {
-      fill = FILL[props.bv_class];
-      stroke = '#1a1a1a'; sw = 1.2; opacity = 0.92;
+      fill        = FILL[props.bv_class];
+      color       = '#1a1a1a';
+      weight      = 1.2;
+      fillOpacity = 0.92;
     } else {
-      fill = '#e8e6df'; opacity = 0.32;
+      fill        = '#e8e6df';
+      fillOpacity = 0.32;
     }
   }
-  return { fillColor: fill, fillOpacity: opacity, color: stroke, weight: sw };
+  return { fillColor: fill, fillOpacity, color, weight };
 }
 
 function tooltipHTML(p){
@@ -615,26 +585,26 @@ document.querySelectorAll('#legendGrid span').forEach(s => {
   });
 });
 
-function loadData(geo){
-  layer = L.geoJSON(geo, {
-    style: f => styleFor(f.properties, currentMode),
-    onEachFeature: attachInteraction,
-  }).addTo(map);
-  map.fitBounds(layer.getBounds(), { padding:[40, 40] });
-}
-
-if (window.CHILDCARE_DATA) {
-  loadData(window.CHILDCARE_DATA);
-} else {
-  // fallback: try fetching when served from http (e.g. GitHub Pages)
-  fetch('data/childcare-toronto.geojson')
-    .then(r => r.json()).then(loadData)
-    .catch(err => {
-      document.getElementById('feature').innerHTML =
-        '<p class="empty">Data did not load: '+err.message+
-        '. If you opened the file directly, the GeoJSON fallback needs an http server; otherwise the JS data file should auto-load.</p>';
-    });
-}
+// Fetch + render the neighbourhood data. Needs to be served over http(s)
+// (e.g. GitHub Pages or `python3 -m http.server`); browsers block fetch
+// of local files when opened via file://.
+fetch('data/childcare-toronto.geojson')
+  .then(r => {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  })
+  .then(geo => {
+    layer = L.geoJSON(geo, {
+      style: f => styleFor(f.properties, currentMode),
+      onEachFeature: attachInteraction,
+    }).addTo(map);
+    map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+  })
+  .catch(err => {
+    document.getElementById('feature').innerHTML =
+      '<p class="empty">Could not load <code>data/childcare-toronto.geojson</code>: ' +
+      err.message + '. Serve this page over http rather than opening it directly.</p>';
+  });
 </script>
 </body>
 </html>

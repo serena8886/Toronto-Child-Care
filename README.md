@@ -114,15 +114,14 @@ Dependencies (all CDN-loaded, no API keys):
 ## Project structure
 
 ```
-serena-childcare/
+Toronto Child Care/
 ├── index.html                          ← single-page web map
 ├── data/
 │   ├── childcare-toronto.geojson       ← built output, served by the page
 │   └── raw/                            ← original source files
 │       ├── Neighbourhoods - 4326.geojson
 │       ├── neighbourhood-profiles-2021-158-model.xlsx
-│       ├── Child care centres - 4326.csv
-│       └── child_care_facilities_open_data_mar_2026_.xlsx
+│       └── Child care centres - 4326.csv
 └── scripts/
     └── build_data.py                   ← raw → built pipeline
 ```

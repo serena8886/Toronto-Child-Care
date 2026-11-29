@@ -464,14 +464,16 @@ const map = L.map('map', {
   maxZoom: 15,
 }).setView([43.715, -79.395], 11);
 
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
-  attribution: '© OpenStreetMap · © CARTO',
-  subdomains: 'abcd',
+// Basemap — Esri World Light Gray Canvas (keyless, free; see https://www.esri.com/en-us/legal/terms/full-master-agreement)
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> — Esri, DeLorme, NAVTEQ',
+  maxZoom: 16,
 }).addTo(map);
 
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
+// Labels overlay — Esri World Light Gray Reference
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
   attribution: '',
-  subdomains: 'abcd',
+  maxZoom: 16,
   pane: 'shadowPane',
 }).addTo(map);
 
